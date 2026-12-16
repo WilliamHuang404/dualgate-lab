@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DualGate Lab — 本地优先的 SQL 注入与 XSS 检测实验台，含故意易受攻击的教学靶场。">
+  <meta name="color-scheme" content="dark">
+  <title>DualGate Lab · SQLi &amp; XSS 本地实验台</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#sql" data-view-link="sql" aria-label="DualGate Lab 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none"><path d="M24 3 42 10v12c0 11-7.4 18.3-18 23C13.4 40.3 6 33 6 22V10L24 3Z" stroke="currentColor" stroke-width="2"/><path d="M24 5v38M10 17h10M28 17h10M14 33l4-6M30 33l4-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="3.2" fill="currentColor"/></svg>
+        </span>
+        <span><strong>DUALGATE</strong><small>SECURITY LAB / 1.0</small></span>
+      </a>
+
+      <div class="nav-caption">实验模块 <span>MODULES</span></div>
+      <nav class="nav" aria-label="主模块">
+        <button type="button" class="nav-item active" data-view="sql" aria-current="page">
+          <span class="nav-icon nav-icon-amber" aria-hidden="true">01</span>
+          <span><b>SQL 注入检测</b><small>ERROR / BOOLEAN</small></span>
+          <i class="nav-arrow" aria-hidden="true">›</i>
+        </button>
+        <button type="button" class="nav-item" data-view="xss">
+          <span class="nav-icon nav-icon-cyan" aria-hidden="true">02</span>
+          <span><b>XSS 检测</b><small>REFLECTED / DOM HINTS</small></span>
+          <i class="nav-arrow" aria-hidden="true">›</i>
+        </button>
+        <button type="button" class="nav-item" data-view="labs">
+          <span class="nav-icon nav-icon-violet" aria-hidden="true">LAB</span>
+          <span><b>练习靶场</b><small>VULNERABLE + SAFE</small></span>
+          <i class="nav-arrow" aria-hidden="true">›</i>
+        </button>
+        <button type="button" class="nav-item" data-view="about">
+          <span class="nav-icon nav-icon-slate" aria-hidden="true">i</span>
+          <span><b>范围与架构</b><small>SCOPE / HOW IT WORKS</small></span>
+          <i class="nav-arrow" aria-hidden="true">›</i>
+        </button>
+      </nav>
+
+      <div class="side-spacer"></div>
+      <div class="scope-card">
+        <div class="scope-card-head"><span class="pulse-dot"></span><b>LOCAL SCOPE</b><span class="scope-tag">ACTIVE</span></div>
+        <p id="scope-summary">正在读取本机策略…</p>
+        <div class="scope-meta"><span>GET ONLY</span><span>RATE LIMITED</span><span>NO TELEMETRY</span></div>
+      </div>
+      <div class="side-footer"><span>DUALGATE LAB</span><span>v1.0.0</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs"><span>WORKSPACE</span><i>/</i><b id="crumb">SQL RECON</b></div>
+        <div class="top-status">
+          <span class="health-chip" id="health-chip"><span class="pulse-dot"></span><span id="health-text">检查本机服务…</span></span>
+          <span class="offline-chip">OFFLINE-FIRST</span>
+        </div>
+      </header>
+
+      <div class="views">
+        <!-- ───────────── SQLi ───────────── -->
+        <section class="view active sql-theme" id="view-sql" aria-labelledby="sql-title">
+          <div class="hero">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-index">01</span><span>INJECTION ASSESSMENT</span><em>SQLi</em></div>
+              <h1 id="sql-title">SQL 注入检测台<span class="headline-dot">.</span></h1>
+              <p class="hero-copy">用受控探针观察数据库报错与布尔响应差异。只做检测，不导出数据，不执行写操作。</p>
+            </div>
+            <div class="hero-art amber-art" aria-hidden="true"><span>SQL</span><i></i><i></i><i></i><small>RECON ENGINE</small></div>
+          </div>
+
+          <div class="workspace">
+            <section class="panel config-panel">
+              <div class="panel-kicker"><span class="kicker-dot"></span>TARGET CONFIG <small>目标配置</small></div>
+              <form id="sql-form" novalidate>
+                <div class="field">
+                  <label for="sql-url">目标 URL <span>必须带查询参数</span></label>
+                  <div class="input-shell"><span class="method-badge">GET</span><input id="sql-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:5000/lab/sqli?id=1" required></div>
+                  <p class="field-hint">自动识别查询参数，例如 <code>?id=1</code>。默认仅允许回环地址。</p>
+                </div>
+                <div class="field">
+                  <label for="sql-cookie">靶场会话 Cookie <span>可选 · 不保存</span></label>
+                  <input id="sql-cookie" name="cookie" type="text" autocomplete="off" spellcheck="false" placeholder="仅填本地靶场的测试会话，如 session=test">
+                  <p class="field-hint">只保留在本次页面内存中，不写入本地存储或报告。</p>
+                </div>
+                <div class="probe-chips" aria-label="检测技术">
+                  <span><i></i>Error-based</span><span><i></i>Boolean TRUE / FALSE</span>
+                </div>
+                <button type="submit" class="scan-btn amber-btn" id="sql-submit">
+                  <span class="btn-icon" aria-hidden="true">⌁</span><span class="btn-label">启动 SQL 注入检测</span><span class="btn-arrow" aria-hidden="true">→</span>
+                </button>
+                <div class="quick-row">
+                  <button type="button" class="text-btn" id="sql-fill-demo"><span>▸</span> 填入易受攻击靶场</button>
+                  <a class="text-link" id="sql-open-target" href="/lab/sqli?id=1" target="_blank" rel="noopener noreferrer">查看靶场 ↗</a>
+                </div>
+              </form>
+              <div class="config-note"><span aria-hidden="true">⛨</span><p>诊断只发送有界 <b>GET</b> 请求。响应、超时、请求数与速率都有上限。</p></div>
+            </section>
+
+            <section class="panel console-panel">
+              <div class="console-top">
+                <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="console-title">dualgate <span>~</span> sql-recon <small>// AMBER CHANNEL</small></div>
+                <div class="status-pill idle" id="sql-status"><span></span><b>待命</b></div>
+              </div>
+              <div class="console-body">
+                <div class="terminal" id="sql-log" role="log" aria-live="polite" aria-label="SQL 检测日志"></div>
+                <div class="report-area" id="sql-result" aria-live="polite"></div>
+              </div>
+              <div class="console-foot"><span><i class="pulse-dot"></i> ENGINE READY</span><span>error-based · boolean-based</span></div>
+            </section>
+          </div>
+          <p class="view-disclaimer"><span>!</span> 请只对自有或获明确授权的靶场运行。内置 <code>/lab/sqli</code> 故意不安全，仅用于本机教学。</p>
+        </section>
+
+        <!-- ───────────── XSS ───────────── -->
+        <section class="view xss-theme" id="view-xss" aria-labelledby="xss-title" hidden>
+          <div class="hero">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-index">02</span><span>CLIENT-SIDE ASSESSMENT</span><em>XSS</em></div>
+              <h1 id="xss-title">XSS 反射检测台<span class="headline-dot">.</span></h1>
+              <p class="hero-copy">发送带唯一标记的探针，检查输入是否以未经转义的可执行标记回到响应里。不启动浏览器。</p>
+            </div>
+            <div class="hero-art cyan-art" aria-hidden="true"><span>XSS</span><i></i><i></i><i></i><small>REFLECT ENGINE</small></div>
+          </div>
+
+          <div class="workspace">
+            <section class="panel config-panel">
+              <div class="panel-kicker"><span class="kicker-dot"></span>TARGET CONFIG <small>目标配置</small></div>
+              <form id="xss-form" novalidate>
+                <div class="field">
+                  <label for="xss-url">目标 URL <span>反射点查询参数</span></label>
+                  <div class="input-shell"><span class="method-badge">GET</span><input id="xss-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:5000/lab/xss?q=hello" required></div>
+                  <p class="field-hint">例如 <code>?q=hello</code>。先判断是否反射，再验证 HTML、属性与脚本上下文。</p>
+                </div>
+                <div class="field">
+                  <label for="xss-cookie">靶场会话 Cookie <span>可选 · 不保存</span></label>
+                  <input id="xss-cookie" name="cookie" type="text" autocomplete="off" spellcheck="false" placeholder="仅填本地靶场的测试会话">
+                  <p class="field-hint">请求头会过滤换行，最多 8192 个字符。</p>
+                </div>
+                <fieldset class="check-group">
+                  <legend>检测范围</legend>
+                  <label class="check-row"><input type="checkbox" id="xss-reflected" checked disabled><span class="custom-check"></span><span><b>反射型检测</b><small>检查响应中是否原样回显可执行标记</small></span></label>
+                  <label class="check-row"><input type="checkbox" id="xss-dom" checked><span class="custom-check"></span><span><b>DOM 静态启发式</b><small>寻找 URL source → 危险 sink 的代码模式，仅提示</small></span></label>
+                </fieldset>
+                <button type="submit" class="scan-btn cyan-btn" id="xss-submit">
+                  <span class="btn-icon" aria-hidden="true">⌁</span><span class="btn-label">启动 XSS 检测</span><span class="btn-arrow" aria-hidden="true">→</span>
+                </button>
+                <div class="quick-row">
+                  <button type="button" class="text-btn" id="xss-fill-demo"><span>▸</span> 填入易受攻击靶场</button>
+                  <a class="text-link" id="xss-open-target" href="/lab/xss?q=hello" target="_blank" rel="noopener noreferrer">查看靶场 ↗</a>
+                </div>
+              </form>
+              <div class="config-note"><span aria-hidden="true">⛨</span><p>探针只做响应文本比对，不会被本工具在浏览器中打开或执行。</p></div>
+            </section>
+
+            <section class="panel console-panel">
+              <div class="console-top">
+                <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="console-title">dualgate <span>~</span> xss-recon <small>// CYAN CHANNEL</small></div>
+                <div class="status-pill idle" id="xss-status"><span></span><b>待命</b></div>
+              </div>
+              <div class="console-body">
+                <div class="terminal" id="xss-log" role="log" aria-live="polite" aria-label="XSS 检测日志"></div>
+                <div class="report-area" id="xss-result" aria-live="polite"></div>
+              </div>
+              <div class="console-foot"><span><i class="pulse-dot"></i> ENGINE READY</span><span>reflected · dom-hints</span></div>
+            </section>
+          </div>
+          <p class="view-disclaimer"><span>!</span> 反射结果只说明响应未转义；DOM 提示是静态启发式，二者都不等于完整浏览器执行证明。</p>
+        </section>
+
+        <!-- ───────────── Labs ───────────── -->
+        <section class="view labs-theme" id="view-labs" aria-labelledby="labs-title" hidden>
+          <div class="hero">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-index">LAB</span><span>LOCAL PRACTICE RANGE</span><em>5 ROUTES</em></div>
+              <h1 id="labs-title">练习靶场<span class="headline-dot">.</span></h1>
+              <p class="hero-copy">每种漏洞都配一个故意脆弱的样本和一个安全对照。先扫描，再看代码差异，最后用修复版验证「未检出」。</p>
+            </div>
+            <div class="hero-art violet-art" aria-hidden="true"><span>LAB</span><i></i><i></i><i></i><small>OFFLINE RANGE</small></div>
+          </div>
+          <div class="lab-warning"><span class="warning-mark">!</span><div><b>故意不安全的区域：仅限本机</b><p><code>/lab/*</code> 路由由内置内存 SQLite 与静态模板组成，会原样回显探测输入。不要将这些路径暴露到公网或不可信网络。</p></div></div>
+          <div class="labs-grid">
+            <article class="lab-card amber-lab">
+              <div class="lab-card-top"><span class="lab-no">01</span><span class="lab-badge danger">VULNERABLE BY DESIGN</span></div>
+              <h2>字符串拼接 SQL</h2><p>单引号探针触发真实 SQLite 语法错误；布尔条件改变账户查询结果。适合验证 error-based 与 boolean-based。</p>
+              <code>/lab/sqli?id=1</code>
+              <div class="lab-actions"><button type="button" class="lab-use amber-mini" data-kind="sql" data-path="/lab/sqli?id=1">用它扫描 <span>→</span></button><a href="/lab/sqli?id=1" target="_blank" rel="noopener noreferrer">打开页面 ↗</a></div>
+            </article>
+            <article class="lab-card amber-lab safe-lab">
+              <div class="lab-card-top"><span class="lab-no">01F</span><span class="lab-badge safe">HARDENED CONTROL</span></div>
+              <h2>参数化查询修复版</h2><p>同样的数据与响应结构，但请求值通过 <code>?</code> 占位符绑定。扫描器应返回未检出，展示修复后的对照行为。</p>
+              <code>/lab/sqli-safe?id=1</code>
+              <div class="lab-actions"><button type="button" class="lab-use amber-mini" data-kind="sql" data-path="/lab/sqli-safe?id=1">用它扫描 <span>→</span></button><a href="/lab/sqli-safe?id=1" target="_blank" rel="noopener noreferrer">打开页面 ↗</a></div>
+            </article>
+            <article class="lab-card cyan-lab">
+              <div class="lab-card-top"><span class="lab-no">02</span><span class="lab-badge danger">VULNERABLE BY DESIGN</span></div>
+              <h2>未转义反射点</h2><p>查询词直接拼进结果容器，带事件处理器或脚本标签的探针会原样出现在响应文本中。</p>
+              <code>/lab/xss?q=hello</code>
+              <div class="lab-actions"><button type="button" class="lab-use cyan-mini" data-kind="xss" data-path="/lab/xss?q=hello">用它扫描 <span>→</span></button><a href="/lab/xss?q=hello" target="_blank" rel="noopener noreferrer">打开页面 ↗</a></div>
+            </article>
+            <article class="lab-card cyan-lab safe-lab">
+              <div class="lab-card-top"><span class="lab-no">02F</span><span class="lab-badge safe">HARDENED CONTROL</span></div>
+              <h2>HTML 转义修复版</h2><p>回显时按 HTML 上下文转义特殊字符。输入仍被反射，但可执行标记只会显示为字符实体。</p>
+              <code>/lab/xss-safe?q=hello</code>
+              <div class="lab-actions"><button type="button" class="lab-use cyan-mini" data-kind="xss" data-path="/lab/xss-safe?q=hello">用它扫描 <span>→</span></button><a href="/lab/xss-safe?q=hello" target="_blank" rel="noopener noreferrer">打开页面 ↗</a></div>
+            </article>
+            <article class="lab-card violet-lab">
+              <div class="lab-card-top"><span class="lab-no">03</span><span class="lab-badge hint">STATIC HEURISTIC ONLY</span></div>
+              <h2>DOM source → sink 对照</h2><p>内联脚本把 <code>location.hash</code> 写入 <code>innerHTML</code>。只用于展示静态代码模式提示，不代表扫描器执行了浏览器。</p>
+              <code>/lab/xss-dom</code>
+              <div class="lab-actions"><button type="button" class="lab-use violet-mini" data-kind="xss" data-path="/lab/xss-dom" data-dom="true">只看 DOM 提示 <span>→</span></button><a href="/lab" target="_blank" rel="noopener noreferrer">靶场索引 ↗</a></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ───────────── About ───────────── -->
+        <section class="view about-theme" id="view-about" aria-labelledby="about-title" hidden>
+          <div class="hero">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-index">i</span><span>DESIGN &amp; BOUNDARIES</span><em>DOCS</em></div>
+              <h1 id="about-title">范围与架构<span class="headline-dot">.</span></h1>
+              <p class="hero-copy">DualGate Lab 是一个可离线运行的安全教育项目：零第三方依赖、检测而非利用、结果可复现。</p>
+            </div>
+            <div class="hero-art slate-art" aria-hidden="true"><span>§</span><i></i><i></i><i></i><small>LOCAL FIRST</small></div>
+          </div>
+          <div class="docs-grid">
+            <article class="doc-card"><span class="doc-num">A</span><h2>四层目标校验</h2><p>默认只允许 <code>localhost</code>、<code>127.0.0.0/8</code> 与 <code>::1</code>。显式私有模式可加入 RFC 1918 / ULA，但始终拒绝链路本地与云元数据地址、公网地址、嵌入凭据的 URL。重定向逐跳校验。</p><div class="doc-tags"><span>LOOPBACK</span><span>NO METADATA</span><span>REDIRECT GUARD</span></div></article>
+            <article class="doc-card"><span class="doc-num">B</span><h2>有界探测引擎</h2><p>仅 GET；单请求超时、响应体大小、请求总数和请求间隔可配置。SQLi 只观察错误与真假响应，不提取数据。XSS 只比对原始响应文本，不操作真实浏览器，不提供载荷托管或外带通道。</p><div class="doc-tags"><span>GET ONLY</span><span>BUDGETED</span><span>RATE LIMITED</span></div></article>
+            <article class="doc-card"><span class="doc-num">C</span><h2>SQLi · Error / Boolean</h2><p>错误检测先取基线，再比较引号探针后的响应，只有新出现的数据库错误特征才计为信号。布尔检测要求一个恒真条件与基线响应一致，而恒假条件产生不同响应，降低误报。</p><div class="doc-tags"><span>BASELINE DIFF</span><span>NO DATA DUMP</span></div></article>
+            <article class="doc-card"><span class="doc-num">D</span><h2>XSS · Reflected / DOM Hints</h2><p>反射检测先确认唯一金丝雀被回显，再测试 HTML 元素、属性逃逸、SVG、脚本上下文探针是否原文出现在响应中。DOM 检查仅静态扫描 inline script 的 source/sink 模式，单列为低置信度提示，不进入 confirmed 计数。</p><div class="doc-tags"><span>RESPONSE ONLY</span><span>HEURISTIC LABELED</span></div></article>
+            <article class="doc-card wide"><span class="doc-num">E</span><h2>两条入口，一套内核</h2><p>浏览器双面板、REST API 与命令行共享同一组 <code>scanSql</code> / <code>scanXss</code> 函数。运行 <code>npm start</code> 打开本地控制台；运行 <code>npm test</code> 执行端到端与单元测试。需要 Node.js 22.13+（使用内置 <code>node:sqlite</code> 驱动教学靶场），无需安装任何运行时依赖。</p><pre class="cli-snippet"><code>npm start
+npm test
+node src/cli.js scan-sql http://127.0.0.1:5000/lab/sqli?id=1
+node src/cli.js scan-xss http://127.0.0.1:5000/lab/xss?q=hello</code></pre></article>
+          </div>
+        </section>
+      </div>
+
+      <footer class="main-footer"><span>DUALGATE LAB · 本地安全实验台</span><span>ZERO DEPENDENCIES <i>·</i> NODE BUILT-IN <i>·</i> NO TELEMETRY</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

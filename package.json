@@ -1,0 +1,27 @@
+{
+  "name": "dualgate-lab",
+  "version": "1.0.0",
+  "description": "Local-first SQL injection and XSS lab scanner with a dual-panel web console, CLI, and intentionally vulnerable practice targets.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "dualgate": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "keywords": [
+    "security-education",
+    "local-lab",
+    "sqli",
+    "xss",
+    "scanner",
+    "nodejs"
+  ]
+}
